@@ -2,6 +2,7 @@
 
 ```sh
 npm install && npm run build
+npm test
 ```
 
 `@duckpage/famulus` is a peer dependency: at runtime it is always the running core. For the build it is a development
@@ -25,7 +26,8 @@ modules:
 | file | what it holds |
 |---|---|
 | `src/channels.ts` | one adapter per channel: `send` and `receive` (long poll) |
-| `src/chat.ts` | the module: notifications, the listen loop, the commands, the mirror of consultations, the config tab |
+| `src/chat.ts` | the module: notifications, the listen loop, the commands, requests to the agent, the questions, the mirror of consultations, the config tab |
+| `src/questions.ts` | a question as a chat message, the owner's reply as an answer |
 | `views/chat-tab.view.html` | the *Chat* tab of `/config` |
 
 ## Release
