@@ -30,7 +30,8 @@
     "views": "views"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc"
+    "build": "rm -rf dist && tsc",
+    "test": "node --test test/"
   },
   "engines": {
     "node": ">=22"

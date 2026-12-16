@@ -1,7 +1,8 @@
 # @duckpage/famulus-chat
 
 The chat between a [Famulus](https://github.com/duckpage/famulus) agent and its owner, on **Telegram** or
-**Nextcloud Talk**: notifications, the owner's commands, and a copy of every cloud consultation.
+**Nextcloud Talk**: the owner's requests to the agent, the agent's questions back to the owner, notifications,
+commands, and a copy of every cloud consultation.
 
 ## Install
 

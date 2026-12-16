@@ -27,20 +27,32 @@ export interface ChatConfig {
   provider?: ChatProvider;
   /** Copy every cloud consultation into the chat (default true). */
   mirror_consult?: boolean;
+  /** The owner's messages are requests to the agent (default true; needs PI Web). */
+  requests?: boolean;
+  /** PI Web project of the chat requests, under the projects root (default "chat"). */
+  project?: string;
+  /** A request within these minutes of the last answer continues the same session (default 60; 0 = always new). */
+  conversation_minutes?: number;
   telegram?: TelegramConfig;
   nextcloud_talk?: TalkConfig;
 }
 
 export interface IncomingMessage {
+  /** The text, without the mention of the agent. */
   text: string;
   /** The sender's id on the channel. */
   from: string;
   /** True when the sender is the configured owner. */
   fromOwner: boolean;
+  /** The message's id on the channel, to reply to it. */
+  id: string;
+  /** Meant for the agent: it mentions the agent, replies to one of its messages, or the chat is one-to-one. */
+  addressed: boolean;
 }
 
 export interface Channel {
-  send(text: string): Promise<void>;
+  /** Sends the text, as a reply to the message replyTo when given. */
+  send(text: string, replyTo?: string): Promise<void>;
   /** Waits for new messages (long poll) and returns them; [] on timeout. Throws on errors. */
   receive(signal: AbortSignal): Promise<IncomingMessage[]>;
 }
@@ -59,6 +71,7 @@ export function describeError(exc: any): string {
 export class TelegramChannel implements Channel {
   private offset = 0;
   private primed = false;
+  private bot: { id: number; username: string } | null = null;
 
   constructor(private cfg: TelegramConfig) {
     if (!cfg.bot_token || !cfg.chat_id) throw new Error('bot_token and chat_id are required');
@@ -75,13 +88,18 @@ export class TelegramChannel implements Channel {
     return Number(this.cfg.chat_id) > 0 ? String(this.cfg.chat_id) : '';
   }
 
-  async send(text: string): Promise<void> {
-    for (const part of split(text, 4000)) {
-      await axios.post(this.url('sendMessage'), { chat_id: this.cfg.chat_id, text: part, disable_web_page_preview: true }, { timeout: TIMEOUT_MS });
+  async send(text: string, replyTo?: string): Promise<void> {
+    for (const [i, part] of split(text, 4000).entries()) {
+      const reply = replyTo && i === 0 ? { reply_parameters: { message_id: Number(replyTo), allow_sending_without_reply: true } } : {};
+      await axios.post(this.url('sendMessage'), { chat_id: this.cfg.chat_id, text: part, disable_web_page_preview: true, ...reply }, { timeout: TIMEOUT_MS });
     }
   }
 
   async receive(signal: AbortSignal): Promise<IncomingMessage[]> {
+    if (!this.bot) {
+      const me = await axios.post(this.url('getMe'), {}, { timeout: TIMEOUT_MS, signal });
+      this.bot = { id: Number(me.data?.result?.id), username: String(me.data?.result?.username || '') };
+    }
     // First call: skip what was written while the agent was down, so an old "stop" is not replayed.
     if (!this.primed) {
       const res = await axios.post(this.url('getUpdates'), { offset: -1, timeout: 0 }, { timeout: TIMEOUT_MS, signal });
@@ -100,7 +118,16 @@ export class TelegramChannel implements Channel {
       const msg = update.message;
       if (!msg?.text || String(msg.chat?.id) !== String(this.cfg.chat_id)) continue;
       const from = String(msg.from?.id ?? '');
-      out.push({ text: msg.text, from, fromOwner: Boolean(this.owner) && from === this.owner });
+      const handle = this.bot.username ? `@${this.bot.username}` : '';
+      const mentioned = Boolean(handle) && (msg.entities || []).some((e: any) =>
+        (e.type === 'mention' && msg.text.substr(e.offset, e.length).toLowerCase() === handle.toLowerCase())
+        || (e.type === 'text_mention' && e.user?.id === this.bot!.id));
+      const repliesToBot = msg.reply_to_message?.from?.id === this.bot.id;
+      const text = handle ? msg.text.replace(new RegExp(`${handle}\\b`, 'ig'), '').trim() : msg.text;
+      out.push({
+        text, from, fromOwner: Boolean(this.owner) && from === this.owner, id: String(msg.message_id),
+        addressed: msg.chat?.type === 'private' || mentioned || repliesToBot,
+      });
     }
     return out;
   }
@@ -109,6 +136,7 @@ export class TelegramChannel implements Channel {
 export class TalkChannel implements Channel {
   private lastId = 0;
   private agent: https.Agent;
+  private oneToOne: boolean | null = null;
 
   constructor(private cfg: TalkConfig) {
     if (!cfg.url || !cfg.username || !cfg.password || !cfg.room_token) {
@@ -132,8 +160,20 @@ export class TalkChannel implements Channel {
     return `${this.cfg.url!.replace(/\/+$/, '')}/ocs/v2.php/apps/spreed/api/v1/chat/${encodeURIComponent(this.cfg.room_token!)}`;
   }
 
-  async send(text: string): Promise<void> {
-    for (const part of split(text, 30000)) await axios.post(this.chatUrl, { message: part }, this.request());
+  async send(text: string, replyTo?: string): Promise<void> {
+    for (const [i, part] of split(text, 30000).entries()) {
+      await axios.post(this.chatUrl, { message: part, ...(replyTo && i === 0 ? { replyTo: Number(replyTo) } : {}) }, this.request());
+    }
+  }
+
+  // A one-to-one conversation (type 1) is all for the agent; in a group only mentions and replies are.
+  private async isOneToOne(signal: AbortSignal): Promise<boolean> {
+    if (this.oneToOne === null) {
+      const url = `${this.cfg.url!.replace(/\/+$/, '')}/ocs/v2.php/apps/spreed/api/v4/room/${encodeURIComponent(this.cfg.room_token!)}`;
+      const res = await axios.get(url, this.request(signal));
+      this.oneToOne = Number(res.data?.ocs?.data?.type) === 1;
+    }
+    return this.oneToOne;
   }
 
   async receive(signal: AbortSignal): Promise<IncomingMessage[]> {
@@ -147,15 +187,37 @@ export class TalkChannel implements Channel {
       params: { lookIntoFuture: 1, timeout: POLL_S, lastKnownMessageId: this.lastId, limit: 100 },
     });
     if (res.status === 304) return [];
+    const oneToOne = await this.isOneToOne(signal);
     const out: IncomingMessage[] = [];
     for (const msg of res.data?.ocs?.data || []) {
       this.lastId = Math.max(this.lastId, Number(msg.id) || 0);
       if (msg.actorType !== 'users' || msg.systemMessage || msg.actorId === this.cfg.username) continue;
       const owner = String(this.cfg.owner || '').trim();
-      out.push({ text: String(msg.message || ''), from: msg.actorId, fromOwner: Boolean(owner) && msg.actorId === owner });
+      const { text, mentioned } = talkText(msg, this.cfg.username!);
+      const repliesToAgent = msg.parent?.actorType === 'users' && msg.parent?.actorId === this.cfg.username;
+      out.push({
+        text, from: msg.actorId, fromOwner: Boolean(owner) && msg.actorId === owner, id: String(msg.id),
+        addressed: oneToOne || mentioned || repliesToAgent,
+      });
     }
     return out;
   }
+}
+
+/** A Talk message's text with its placeholders filled in, the agent's own mention removed. */
+export function talkText(msg: any, agent: string): { text: string; mentioned: boolean } {
+  const params = msg.messageParameters && typeof msg.messageParameters === 'object' ? msg.messageParameters : {};
+  let mentioned = false;
+  const text = String(msg.message || '').replace(/\{([a-z0-9-]+)\}/gi, (whole, key) => {
+    const p = params[key];
+    if (!p) return whole;
+    if (p.type === 'user' && p.id === agent) {
+      mentioned = true;
+      return '';
+    }
+    return p.type === 'user' ? `@${p.name || p.id}` : String(p.name || whole);
+  });
+  return { text: text.replace(/[ \t]{2,}/g, ' ').trim(), mentioned };
 }
 
 export function createChannel(cfg: ChatConfig): Channel {
