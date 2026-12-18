@@ -40,7 +40,8 @@ are asked again.
 ## Approvals
 
 A module may ask the owner before acting, e.g. famulus-email with `mail.approve_replies` before sending a reply. The
-approval comes here as *🔐 Approval needed*, with what is about to happen and its detail (the reply's text). `1`,
+approval comes here as *🔐 Serve la tua approvazione* (in the agent's language, `ai.language`), with what is about
+to happen and its detail (the reply's text). `1`,
 `yes`, `ok` or `sì` approve; `2` or `no` reject; words after the first are a note (`no, too vague`). Anything else
 is taken as a rejection: nothing is done without a clear yes.
 

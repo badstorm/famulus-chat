@@ -6,7 +6,7 @@ import { BaseModule, logger, renderSkillMap, loadAllSkills, userSkillsDir, keepS
 import type { ModuleAction, ModuleConfigSection, ModuleContext, OwnerRequest, Run } from '@duckpage/famulus';
 import { CHAT_PROVIDERS, createChannel, describeError, type Channel, type ChatConfig, type IncomingMessage } from './channels';
 import { CHAT_SCHEMA } from './schema';
-import { formatQuestion, isCancel, parseAnswer, parseApproval, type Answer, type Question } from './questions';
+import { formatApproval, formatQuestion, isCancel, parseAnswer, parseApproval, type Answer, type Question } from './questions';
 
 /** Sends one message with the given config; throws when it fails. */
 export async function sendMessage(cfg: ChatConfig, text: string): Promise<void> {
@@ -315,8 +315,8 @@ ${language}
     const approval = request.kind === 'approval';
     for (const [i, q] of questions.entries()) {
       // An approval: what is about to happen and its detail, then Approve / Reject (or yes / no).
-      const intro = approval ? '🔐 Approval needed\n\n' : i === 0 && context && context !== q.question ? `${context}\n\n` : '';
-      await this.notify(intro + formatQuestion(q));
+      const intro = i === 0 && context && context !== q.question ? `${context}\n\n` : '';
+      await this.notify(approval ? formatApproval(q, this.language) : intro + formatQuestion(q));
       const reply = await this.nextReply(signal);
       if (reply === null || isCancel(reply)) return null;
       const answer = approval ? parseApproval(reply) : parseAnswer(q, reply);

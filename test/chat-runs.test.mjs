@@ -129,8 +129,9 @@ test('a request from the chat has the owner as requester; an approval is asked h
 
   let before = sent.length;
   let decision = runs.owner.approve(1, { key: 'send', action: 'Send the offer to Rossi', detail: 'Total: 1200 EUR' });
-  await until(() => sent.slice(before).some((s) => s.text.includes('Approval needed')), 'the approval');
-  assert.equal(sent[sent.length - 1].text, '🔐 Approval needed\n\nSend the offer to Rossi\nTotal: 1200 EUR\n1) Approve\n2) Reject');
+  await until(() => sent.slice(before).some((s) => s.text.includes('approval is needed')), 'the approval');
+  assert.equal(sent[sent.length - 1].text,
+    '🔐 Your approval is needed\n\nSend the offer to Rossi\n\nTotal: 1200 EUR\n\n1) Approve\n2) Reject\nReply yes or no; a note may follow.');
   await chat.handle(message('m9', 'ok, send it today'));
   assert.deepEqual(await decision, { approved: true, status: 'answered', note: 'send it today', requestId: (await decision).requestId });
 

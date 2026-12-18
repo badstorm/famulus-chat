@@ -34,3 +34,11 @@ test('an approval: 1, yes, ok approve; 2, no reject; anything else rejects, with
   assert.deepEqual(parseApproval('2'), { id: 'decision', values: ['reject'] });
   assert.deepEqual(parseApproval('not sure'), { id: 'decision', values: ['reject'], otherText: 'not sure' });
 });
+
+test("an approval in the agent's language", async () => {
+  const { formatApproval } = await import('../dist/questions.js');
+  const q = { id: 'decision', question: 'Inviare la risposta a Rossi', detail: 'Gentile Rossi…', options: [] };
+  assert.equal(formatApproval(q, 'italiano'),
+    '🔐 Serve la tua approvazione\n\nInviare la risposta a Rossi\n\nGentile Rossi…\n\n1) Approva\n2) Rifiuta\nRispondi sì o no; dopo puoi aggiungere una nota.');
+  assert.match(formatApproval(q, 'English'), /^🔐 Your approval is needed/);
+});
