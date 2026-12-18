@@ -4,8 +4,8 @@
 chat:
   provider: ""          # telegram | nextcloud_talk; empty = off
   mirror_consult: true  # copy cloud consultations into the chat
-  requests: true        # the owner's messages are requests to the agent (needs PI Web)
-  project: "chat"       # PI Web project of the requests, under piweb.projects_root
+  requests: true        # the owner's messages are requests to the agent
+  project: "chat"       # the workspace of the requests (chat:<project>, a folder under the core's workspaces_dir)
   conversation_minutes: 60  # a request within this time of the last answer continues the conversation; 0 = always new
   telegram:
     bot_token: ""
@@ -41,7 +41,7 @@ service. A `notify:` section from an older config is still read, with a warning:
 - `owner`: the Nextcloud user id of the owner.
 
 Only the owner (`owner_id`, `owner`) can send requests and answer questions: set it. How long a question waits for an
-answer is the core's `piweb.ask_timeout_ms` (default one hour).
+answer is the core's `runs.ask_timeout_minutes` (default 60).
 
 ## Network
 
