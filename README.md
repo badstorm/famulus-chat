@@ -12,7 +12,7 @@ In a Famulus project:
 npx famulus add @duckpage/famulus-chat
 ```
 
-Then fill the `chat:` section of the config (or the *Chat* tab in `/config`) and restart:
+Then fill the `chat:` section of the config (or edit it from the CLI or the app) and restart:
 
 ```yaml
 chat:

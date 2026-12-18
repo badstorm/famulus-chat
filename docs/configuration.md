@@ -20,8 +20,10 @@ chat:
     owner: ""           # Nextcloud user allowed to give commands
 ```
 
-The same settings are in the *Chat* tab of the Web UI (`/config`), with a button that sends a test message with
-the values in the form, before saving them.
+The section is described with JSON Schema (`configSection`, also exported as `CHAT_SCHEMA`): the CLI and the app
+edit it through the core's API (`PUT /api/v1/config/chat`), validated, with the token and the password masked. The
+action `test` (`POST /api/v1/modules/chat/actions/test`) sends a test message with the saved section, or with
+`{ "section": {…} }` before saving it.
 
 Both channels' credentials can stay saved; `provider` picks the one in use. Messages go only to the configured
 service. A `notify:` section from an older config is still read, with a warning: rename it to `chat:`.
