@@ -74,6 +74,7 @@ export class ChatModule extends BaseModule {
   private unsubscribe: (() => void) | null = null;
   private ctx: ModuleContext | null = null;
   private removeAskHandler: (() => void) | null = null;
+  private removeNotificationHandler: (() => void) | null = null;
   private language = '';
   /** Runs requested from the chat and not finished yet. */
   private pending = new Set<number>();
@@ -123,6 +124,15 @@ export class ChatModule extends BaseModule {
         .catch((exc) => logger.warning(`chat: open questions not read: ${exc?.message || exc}`));
       if (this.cfg?.requests !== false) runs.onFinished(this.name, (run) => this.finished(run));
     }
+    // Updates from modules and the agent's notify_owner: forwarded to the channel unless turned off.
+    if (ctx && this.cfg?.forward_notifications !== false) {
+      const onNotification = ({ notification }: any) => {
+        const text = String(notification?.text || '').trim();
+        if (text) void this.post(text);
+      };
+      ctx.events.on('notification', onNotification);
+      this.removeNotificationHandler = () => ctx.events.off('notification', onNotification);
+    }
   }
 
   private get requestsOn(): boolean {
@@ -133,6 +143,7 @@ export class ChatModule extends BaseModule {
     this.abort.abort();
     this.unsubscribe?.();
     this.removeAskHandler?.();
+    this.removeNotificationHandler?.();
   }
 
   get available(): boolean {
@@ -150,7 +161,7 @@ export class ChatModule extends BaseModule {
   }
 
   /** Best effort: never throws, false when not sent. */
-  async notify(text: string): Promise<boolean> {
+  private async post(text: string): Promise<boolean> {
     if (!this.channel) return false;
     try {
       await this.channel.send(text);
@@ -163,13 +174,8 @@ export class ChatModule extends BaseModule {
     }
   }
 
-  /** Same as notify(), for messages that are not notifications. */
-  send(text: string): Promise<boolean> {
-    return this.notify(text);
-  }
-
-  /** Like notify(), as a reply to the message with that id. */
-  async reply(id: string, text: string): Promise<boolean> {
+  /** Like post(), as a reply to the message with that id. */
+  private async reply(id: string, text: string): Promise<boolean> {
     if (!this.channel) return false;
     try {
       await this.channel.send(text, id);
@@ -213,21 +219,21 @@ export class ChatModule extends BaseModule {
     const command = message.text.trim().toLowerCase();
     if (command === 'new') {
       this.conversation = null;
-      await this.notify('✓');
+      await this.post('✓');
     } else if (command === 'stop' || command === 'start') {
       if (!consult) {
-        await this.notify('Cloud consultations are not available in this core.');
+        await this.post('Cloud consultations are not available in this core.');
         return;
       }
       consult.paused = command === 'stop';
       logger.info(`chat: cloud consultations ${consult.paused ? 'paused' : 'resumed'} by the owner`);
-      await this.notify(consult.paused ? 'Cloud consultations paused.' : 'Cloud consultations resumed.');
+      await this.post(consult.paused ? 'Cloud consultations paused.' : 'Cloud consultations resumed.');
     } else if (command === 'status') {
       const state = !consult?.cloudModel ? 'off' : consult.paused ? 'paused' : consult.enabled ? 'on' : 'not configured';
       const work = !this.requestsOn ? 'off' : this.pending.size ? `${this.pending.size} in progress` : 'idle';
-      await this.notify(`Requests: ${work}.\nCloud consultations: ${state}${consult?.cloudModel ? ` (${consult.cloudModel})` : ''}.`);
+      await this.post(`Requests: ${work}.\nCloud consultations: ${state}${consult?.cloudModel ? ` (${consult.cloudModel})` : ''}.`);
     } else if (command === 'help') {
-      await this.notify(HELP);
+      await this.post(HELP);
     } else if (this.requestsOn && message.text.trim()) {
       await this.request(message);
     }
@@ -316,7 +322,7 @@ ${language}
     for (const [i, q] of questions.entries()) {
       // An approval: what is about to happen and its detail, then Approve / Reject (or yes / no).
       const intro = i === 0 && context && context !== q.question ? `${context}\n\n` : '';
-      await this.notify(approval ? formatApproval(q, this.language) : intro + formatQuestion(q));
+      await this.post(approval ? formatApproval(q, this.language) : intro + formatQuestion(q));
       const reply = await this.nextReply(signal);
       if (reply === null || isCancel(reply)) return null;
       const answer = approval ? parseApproval(reply) : parseAnswer(q, reply);
@@ -344,7 +350,7 @@ ${language}
     lines.push(`Question: ${event.question}`);
     if (r.reasons?.length) lines.push(`Why: ${r.reasons.join('; ')}`);
     if (r.answer) lines.push(`Answer: ${r.answer.length > 3000 ? `${r.answer.slice(0, 3000)}…` : r.answer}`);
-    await this.notify(lines.join('\n'));
+    await this.post(lines.join('\n'));
   }
 }
 

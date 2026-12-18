@@ -4,6 +4,7 @@
 chat:
   provider: ""          # telegram | nextcloud_talk; empty = off
   mirror_consult: true  # copy cloud consultations into the chat
+  forward_notifications: true  # forward the core's notifications (module updates, the agent's notify_owner)
   requests: true        # the owner's messages are requests to the agent
   project: "chat"       # the workspace of the requests (chat:<project>, a folder under the core's workspaces_dir)
   conversation_minutes: 60  # a request within this time of the last answer continues the conversation; 0 = always new

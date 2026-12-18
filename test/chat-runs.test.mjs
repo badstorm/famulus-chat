@@ -141,3 +141,21 @@ test('a request from the chat has the owner as requester; an approval is asked h
   await chat.handle(message('m10', 'maybe later'));
   assert.deepEqual([(await decision).approved, (await decision).note], [false, 'maybe later']);
 });
+
+test('core notifications are forwarded to the chat unless turned off', async () => {
+  const before = sent.length;
+  events.emit('notification', { notification: { id: 1, text: 'Order 42 imported', source: 'odoo' } });
+  await until(() => sent.slice(before).some((s) => s.text === 'Order 42 imported'), 'the notification');
+  assert.equal(sent[sent.length - 1].text, 'Order 42 imported');
+
+  const quiet = [];
+  const other = new EventEmitter();
+  const off = new ChatModule();
+  off.cfg = { provider: 'telegram', forward_notifications: false };
+  off.channel = { async send(text) { quiet.push(text); }, async receive() { return []; } };
+  off.attach({ events: other, modules: new Map() });
+  other.emit('notification', { notification: { id: 2, text: 'Not forwarded', source: 'downloader' } });
+  await sleep(30);
+  assert.deepEqual(quiet, []);
+  off.teardown();
+});

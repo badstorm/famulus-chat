@@ -47,14 +47,9 @@ is taken as a rejection: nothing is done without a clear yes.
 
 ## Notifications
 
-From the agent and from other modules:
-
-```ts
-const chat = ctx.modules.get('chat') as any;
-await chat?.notify('Order 42 imported');   // best effort: false when not sent, never throws
-```
-
-`send(text)` does the same, for messages that are not notifications. Long messages are split in numbered parts.
+Updates for the owner live in the core: modules send them with `ctx.notify(text)` and the agent with the
+`notify_owner` tool. The chat listens to the core's `notification` event and forwards the text here, unless
+`forward_notifications` is false. Long messages are split in numbered parts.
 
 ## Cloud consultations
 

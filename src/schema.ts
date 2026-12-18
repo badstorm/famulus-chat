@@ -7,6 +7,7 @@ export const CHAT_SCHEMA = {
   properties: {
     provider: { type: 'string', title: 'Channel', enum: ['', 'telegram', 'nextcloud_talk'], default: '', description: 'Empty: off' },
     mirror_consult: { type: 'boolean', title: 'Copy cloud consultations here', default: true },
+    forward_notifications: { type: 'boolean', title: 'Forward notifications', default: true, description: 'Send the core notifications (module updates, the agent\'s notify_owner) to the chat' },
     requests: { type: 'boolean', title: "The owner's messages are requests to the agent", default: true },
     project: { type: 'string', title: 'Workspace', default: 'chat', pattern: '^[a-zA-Z0-9._-]*$', description: 'The requests run in the workspace chat:<this>' },
     conversation_minutes: {

@@ -1,4 +1,4 @@
-// @duckpage/famulus-chat: the agent's chat with its owner; other modules send with `ctx.modules.get('chat')?.notify(text)`.
+// @duckpage/famulus-chat: the agent's chat with its owner; it forwards the core's notifications to the channel.
 export { MODULE, ChatModule, sendMessage } from './chat';
 export { CHAT_SCHEMA } from './schema';
 export { CHAT_PROVIDERS, TelegramChannel, TalkChannel, createChannel } from './channels';
