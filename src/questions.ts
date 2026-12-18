@@ -68,3 +68,22 @@ export function parseApproval(reply: string): Answer {
   if (NO.includes(word)) return { id: 'decision', values: ['reject'], ...(note ? { otherText: text.slice(first.length).replace(/^[\s,;:.!]+/, '') } : {}) };
   return { id: 'decision', values: ['reject'], otherText: text };
 }
+
+/** True for Italian ("italiano", "Italian", "it"): the chat's own words follow the agent's language. */
+export function isItalian(language: string): boolean {
+  return /^(it\b|ital)/i.test(String(language || '').trim());
+}
+
+/** An approval in the chat: what is about to happen, its detail, how to answer; in the agent's language. */
+export function formatApproval(q: Question, language: string): string {
+  const it = isItalian(language);
+  return [
+    it ? '🔐 Serve la tua approvazione' : '🔐 Your approval is needed',
+    '',
+    q.question,
+    ...(q.detail ? ['', q.detail] : []),
+    '',
+    it ? '1) Approva\n2) Rifiuta' : '1) Approve\n2) Reject',
+    it ? 'Rispondi sì o no; dopo puoi aggiungere una nota.' : 'Reply yes or no; a note may follow.',
+  ].join('\n');
+}
