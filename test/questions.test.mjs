@@ -1,4 +1,4 @@
-// Replies in the chat become the answers PI Web expects.
+// Replies in the chat become the answers to the agent's questions and to the approvals.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -24,4 +24,13 @@ test('skip leaves a question unanswered, cancel skips all', () => {
 test('a question is only the agent\'s words, with numbered options', () => {
   assert.equal(formatQuestion(lang), 'Which language?\n1) Italian\n2) English');
   assert.equal(formatQuestion({ id: 'name', question: 'Name?', options: [] }), 'Name?');
+});
+
+test('an approval: 1, yes, ok approve; 2, no reject; anything else rejects, with the words as the note', async () => {
+  const { parseApproval } = await import('../dist/questions.js');
+  assert.deepEqual(parseApproval('1'), { id: 'decision', values: ['approve'] });
+  assert.deepEqual(parseApproval('Sì, vai'), { id: 'decision', values: ['approve'], otherText: 'vai' });
+  assert.deepEqual(parseApproval('no: too vague'), { id: 'decision', values: ['reject'], otherText: 'too vague' });
+  assert.deepEqual(parseApproval('2'), { id: 'decision', values: ['reject'] });
+  assert.deepEqual(parseApproval('not sure'), { id: 'decision', values: ['reject'], otherText: 'not sure' });
 });

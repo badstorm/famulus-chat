@@ -51,3 +51,20 @@ export function parseAnswer(q: Question, reply: string): Answer | null {
   }
   return { id: q.id, values: [], otherText: text };
 }
+
+const YES = ['1', 'approve', 'approved', 'yes', 'y', 'ok', 'sì', 'si', 'approva', 'approvo', 'vai'];
+const NO = ['2', 'reject', 'rejected', 'no', 'n', 'rifiuta', 'rifiuto'];
+
+/**
+ * The answer to an approval: 1 / yes / ok approves, 2 / no rejects; words after the first are the owner's note
+ * ("no, too vague"). Anything else is a rejection with the reply as its note: nothing is done without a clear yes.
+ */
+export function parseApproval(reply: string): Answer {
+  const text = reply.trim();
+  const [first, ...rest] = text.split(/[\s,;:.!]+/);
+  const word = (first || '').toLowerCase();
+  const note = rest.join(' ').trim();
+  if (YES.includes(word)) return { id: 'decision', values: ['approve'], ...(note ? { otherText: text.slice(first.length).replace(/^[\s,;:.!]+/, '') } : {}) };
+  if (NO.includes(word)) return { id: 'decision', values: ['reject'], ...(note ? { otherText: text.slice(first.length).replace(/^[\s,;:.!]+/, '') } : {}) };
+  return { id: 'decision', values: ['reject'], otherText: text };
+}
