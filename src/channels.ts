@@ -27,6 +27,8 @@ export interface ChatConfig {
   provider?: ChatProvider;
   /** Copy every cloud consultation into the chat (default true). */
   mirror_consult?: boolean;
+  /** Forward the core's notifications to the chat (default true). */
+  forward_notifications?: boolean;
   /** The owner's messages are requests to the agent (default true). */
   requests?: boolean;
   /** The workspace of the chat requests: chat:<project> (default "chat"). */
