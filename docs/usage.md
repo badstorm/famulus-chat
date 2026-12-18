@@ -13,23 +13,29 @@ it answers, and leaves out its own mention from what it passes on. This is the s
 
 ## Requests
 
-Every message of the owner that is not a command is a request to the agent. It runs in the PI Web project `chat`
-(`chat.project`), and the agent's last message comes back to the chat: only the agent writes, the module adds no
-text of its own (`✓` when the agent ends without a message, `⚠️` and the error when the request fails). A request within an hour of the last answer
-(`chat.conversation_minutes`) continues the same session, so the agent remembers the conversation; `new` starts a
-new one. Requests run one at a time: one written while the agent works waits its turn.
+Every message of the owner that is not a command is a request to the agent: a
+[run](https://github.com/duckpage/famulus/blob/main/docs/modules.md#runs) of the core in the workspace `chat:chat`
+(`chat.project`). The agent's last message comes back to the chat as a reply to the request: only the agent writes,
+the module adds no text of its own (`✓` when the agent ends without a message, `⚠️` and the error when the run
+fails or is interrupted). The answer arrives also when the run finishes after a restart.
+
+A request within an hour of the last answer (`chat.conversation_minutes`) belongs to the same conversation and
+continues its harness session, so the agent remembers it; `new` starts a new conversation. The core queues the runs:
+one written while the agent works waits its turn, and `status` says how many are in progress.
 
 ## Questions from the agent
 
-When a session needs something only the owner knows — a decision, a missing detail, an approval — it asks, and the
-question comes to the chat, whatever started the session: a chat request, an email, a task. Each question is one
+When a run needs something only the owner knows — a decision, a missing detail, an approval — the agent asks with
+the core's `ask_owner` tool, and the question comes to the chat, whatever started the run: a chat request, an email,
+a task. Each question is one
 message in the agent's words, options numbered; the owner replies with a number, an option's name or in their own
 words. `skip` (or `salta`) leaves a question unanswered, `cancel` (or `annulla`) skips them all. While a question
-waits, the owner's next message to the agent (a mention or a reply) is its answer, not a new request. With no answer in `piweb.ask_timeout_ms` (default
-one hour) the agent goes on with its own judgement.
+waits, the owner's next message to the agent (a mention or a reply) is its answer, not a new request. With no answer
+in `runs.ask_timeout_minutes` (default 60) the agent goes on with its own judgement.
 
-The module turns on PI Web's `ask_user` tool for this (`PI_WEB_ASK_USER=true`, written by `famulus prepare`); it
-needs a core with session questions (`OWNER_QUESTIONS`). With an older core the chat only sends and reads.
+The module listens to the core's `run.request` events and answers with `ctx.owner.answer()`, the same call the CLI
+and the app use: a question answered elsewhere is no longer asked here. After a restart the questions still open
+are asked again.
 
 ## Notifications
 
