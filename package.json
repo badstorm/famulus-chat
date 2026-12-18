@@ -40,10 +40,10 @@
     "axios": "^1.19.0"
   },
   "peerDependencies": {
-    "@duckpage/famulus": ">=0.1.0"
+    "@duckpage/famulus": ">=0.3.0"
   },
   "devDependencies": {
-    "@duckpage/famulus": "^0.1.0",
+    "@duckpage/famulus": "^0.3.0",
     "@types/node": "^26.0.0",
     "typescript": "^7.0.2"
   }
