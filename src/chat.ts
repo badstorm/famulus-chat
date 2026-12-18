@@ -2,9 +2,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as core from '@duckpage/famulus';
-import { BaseModule, logger, renderSkillMap, loadAllSkills, userSkillsDir } from '@duckpage/famulus';
-import type { ConfigTab, ModuleContext, OwnerRequest, Run, WebUiApp } from '@duckpage/famulus';
+import { BaseModule, logger, renderSkillMap, loadAllSkills, userSkillsDir, keepSecrets, validateSection } from '@duckpage/famulus';
+import type { ModuleAction, ModuleConfigSection, ModuleContext, OwnerRequest, Run } from '@duckpage/famulus';
 import { CHAT_PROVIDERS, createChannel, describeError, type Channel, type ChatConfig, type IncomingMessage } from './channels';
+import { CHAT_SCHEMA } from './schema';
 import { formatQuestion, isCancel, parseAnswer, type Answer, type Question } from './questions';
 
 /** Sends one message with the given config; throws when it fails. */
@@ -14,31 +15,6 @@ export async function sendMessage(cfg: ChatConfig, text: string): Promise<void> 
   } catch (exc: any) {
     throw new Error(`${cfg.provider}: ${describeError(exc)}`);
   }
-}
-
-/** The section from the tab's form; keys the form does not show are kept. */
-export function chatFromForm(existing: any, form: Record<string, string>): ChatConfig {
-  const prev = existing && typeof existing === 'object' ? existing : {};
-  return {
-    ...prev,
-    provider: (form.chat_provider || '') as ChatConfig['provider'],
-    mirror_consult: form.chat_mirror_consult === '1',
-    telegram: {
-      ...prev.telegram,
-      bot_token: (form.chat_telegram_bot_token || '').trim(),
-      chat_id: (form.chat_telegram_chat_id || '').trim(),
-      owner_id: (form.chat_telegram_owner_id || '').trim(),
-    },
-    nextcloud_talk: {
-      ...prev.nextcloud_talk,
-      url: (form.chat_nc_url || '').trim(),
-      username: (form.chat_nc_username || '').trim(),
-      password: form.chat_nc_password || '',
-      room_token: (form.chat_nc_room_token || '').trim(),
-      ssl_verify: form.chat_nc_ssl_verify === '1',
-      owner: (form.chat_nc_owner || '').trim(),
-    },
-  };
 }
 
 function section(config: any): ChatConfig | undefined {
@@ -62,14 +38,34 @@ export class ChatModule extends BaseModule {
   name = 'chat';
   description = 'Chat with the owner on Telegram or Nextcloud Talk: requests to the agent, its questions, notifications, commands';
 
-  configTabs: ConfigTab[] = [{
-    id: 'chat',
-    label: 'Chat',
+  configSection: ModuleConfigSection = {
     section: 'chat',
-    fields: [],
-    view: 'chat-tab.view.html',
-    save: (sectionValue: any, form: Record<string, string>) => chatFromForm(sectionValue, form),
-  }];
+    title: 'Chat',
+    description: "The agent's chat with its owner: requests, the agent's questions, notifications. Both channels' credentials can stay saved; provider picks one.",
+    schema: CHAT_SCHEMA,
+  };
+
+  actions: Record<string, ModuleAction> = {
+    test: {
+      title: 'Send a test message',
+      description: 'Sends a message with the saved section, or with `section` before saving it (its masked secrets are the saved ones)',
+      input: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { text: { type: 'string', minLength: 1 }, section: { type: 'object' } },
+      },
+      run: async (input, { config }) => {
+        const cfg: ChatConfig = input.section ? keepSecrets(input.section, config, CHAT_SCHEMA) : config;
+        if (input.section) {
+          const errors = validateSection(CHAT_SCHEMA, cfg);
+          if (errors.length) throw new Error(`invalid section: ${errors.join('; ')}`);
+        }
+        if (!cfg?.provider) throw new Error('no channel: set chat.provider');
+        await sendMessage(cfg, input.text || 'Test message from Famulus: the chat works.');
+        return { sent: true, provider: cfg.provider };
+      },
+    },
+  };
 
   private cfg: ChatConfig | null = null;
   private channel: Channel | null = null;
@@ -87,20 +83,6 @@ export class ChatModule extends BaseModule {
   private askChain: Promise<unknown> = Promise.resolve();
   /** Requests being asked or queued here, with the way to stop asking (answered elsewhere, expired). */
   private asking = new Map<number, AbortController>();
-
-  // Test send with the values in the form, without saving them.
-  webui(app: WebUiApp): void {
-    app.post('/chat/test', async (request) => {
-      const cfg = chatFromForm({}, request.body as Record<string, string>);
-      if (!cfg.provider) return { ok: false, error: 'no channel selected' };
-      try {
-        await sendMessage(cfg, 'Test message from Famulus: the chat works.');
-        return { ok: true };
-      } catch (exc: any) {
-        return { ok: false, error: String(exc?.message || exc) };
-      }
-    });
-  }
 
   isAvailable(config: any): boolean {
     return CHAT_PROVIDERS.includes(section(config)?.provider as any);
@@ -157,7 +139,7 @@ export class ChatModule extends BaseModule {
     return this.channel !== null;
   }
 
-  /** Status bar label, e.g. "Chat (Talk)". */
+  /** A short name for status lists, e.g. "Chat (Talk)". */
   get statusLabel(): string {
     return `Chat (${this.cfg?.provider === 'nextcloud_talk' ? 'Talk' : 'Telegram'})`;
   }

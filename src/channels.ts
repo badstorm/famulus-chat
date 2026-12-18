@@ -27,9 +27,9 @@ export interface ChatConfig {
   provider?: ChatProvider;
   /** Copy every cloud consultation into the chat (default true). */
   mirror_consult?: boolean;
-  /** The owner's messages are requests to the agent (default true; needs PI Web). */
+  /** The owner's messages are requests to the agent (default true). */
   requests?: boolean;
-  /** PI Web project of the chat requests, under the projects root (default "chat"). */
+  /** The workspace of the chat requests: chat:<project> (default "chat"). */
   project?: string;
   /** A request within these minutes of the last answer continues the same session (default 60; 0 = always new). */
   conversation_minutes?: number;
