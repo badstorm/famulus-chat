@@ -122,3 +122,21 @@ test('a question answered elsewhere is no longer asked: the next message is a re
   await until(() => sent.some((s) => s.replyTo === 'm8'), 'the reply');
   assert.equal(sent.find((s) => s.replyTo === 'm8').text, 'Answer to: plain request');
 });
+
+test('a request from the chat has the owner as requester; an approval is asked here and answered yes or no', async () => {
+  const run = await runs.get(1);
+  assert.deepEqual([run.requester, run.principal], ['owner', 'owner']);
+
+  let before = sent.length;
+  let decision = runs.owner.approve(1, { key: 'send', action: 'Send the offer to Rossi', detail: 'Total: 1200 EUR' });
+  await until(() => sent.slice(before).some((s) => s.text.includes('Approval needed')), 'the approval');
+  assert.equal(sent[sent.length - 1].text, '🔐 Approval needed\n\nSend the offer to Rossi\nTotal: 1200 EUR\n1) Approve\n2) Reject');
+  await chat.handle(message('m9', 'ok, send it today'));
+  assert.deepEqual(await decision, { approved: true, status: 'answered', note: 'send it today', requestId: (await decision).requestId });
+
+  before = sent.length;
+  decision = runs.owner.approve(1, { key: 'delete', action: 'Delete the old quotes' });
+  await until(() => sent.slice(before).some((s) => s.text.includes('Delete the old quotes')), 'the approval');
+  await chat.handle(message('m10', 'maybe later'));
+  assert.deepEqual([(await decision).approved, (await decision).note], [false, 'maybe later']);
+});

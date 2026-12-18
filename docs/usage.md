@@ -25,7 +25,7 @@ one written while the agent works waits its turn, and `status` says how many are
 
 ## Questions from the agent
 
-When a run needs something only the owner knows — a decision, a missing detail, an approval — the agent asks with
+When a run needs something only the owner knows — a decision, a missing detail — the agent asks with
 the core's `ask_owner` tool, and the question comes to the chat, whatever started the run: a chat request, an email,
 a task. Each question is one
 message in the agent's words, options numbered; the owner replies with a number, an option's name or in their own
@@ -36,6 +36,13 @@ in `runs.ask_timeout_minutes` (default 60) the agent goes on with its own judgem
 The module listens to the core's `run.request` events and answers with `ctx.owner.answer()`, the same call the CLI
 and the app use: a question answered elsewhere is no longer asked here. After a restart the questions still open
 are asked again.
+
+## Approvals
+
+A module may ask the owner before acting, e.g. famulus-email with `mail.approve_replies` before sending a reply. The
+approval comes here as *🔐 Approval needed*, with what is about to happen and its detail (the reply's text). `1`,
+`yes`, `ok` or `sì` approve; `2` or `no` reject; words after the first are a note (`no, too vague`). Anything else
+is taken as a rejection: nothing is done without a clear yes.
 
 ## Notifications
 
